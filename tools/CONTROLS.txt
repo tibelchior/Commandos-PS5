@@ -1,0 +1,27 @@
+Commandos: Behind Enemy Lines - controls
+
+Left stick          move the pointer
+Right stick         scroll the map
+Cross / Circle      left / right click
+Circle + left stick draw a box to select several commandos
+Triangle            stand up / crawl
+Square              next thing in the knapsack
+L2 / R2             previous / next commando
+D-pad up            hand
+D-pad down          knife
+D-pad right         pistol
+D-pad left          his speciality (rifle, uniform, harpoon, decoy, bomb ... or first aid)
+L1 held             Ctrl (fire from a vehicle)
+R1 held             Shift (see an enemy's view)
+L3 / R3             zoom in / out
+Options             menu
+Touchpad click      picture settings
+L1 + Options        quick save
+L1 + touchpad       quick load
+L1 + R2             game speed: 20 (original), 25, 30 frames a second
+L1 + D-pad left     help
+L1 + D-pad right    move the knapsack to the other side
+L3 + R3             performance panel
+
+Click a save or player name with Cross for the on-screen keyboard.
+A USB mouse and keyboard work as on a PC (create data/no-kbm to turn that off).

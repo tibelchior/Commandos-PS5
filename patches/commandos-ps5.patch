@@ -1,0 +1,253 @@
+diff --git a/pcrecomp/runtime/win32hle/apphost.c b/pcrecomp/runtime/win32hle/apphost.c
+index b0e26f4..1c76bfe 100644
+--- a/pcrecomp/runtime/win32hle/apphost.c
++++ b/pcrecomp/runtime/win32hle/apphost.c
+@@ -17,6 +17,9 @@
+ #include <limits.h>
+ #include <pthread.h>
+ #include <signal.h>
++#ifdef __PROSPERO__
++#include <ucontext.h>
++#endif
+ #include <stdarg.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -326,6 +329,9 @@ static void crash(int sig, siginfo_t *si, void *uc) {
+         fprintf(f, "\n=== %s at %p ===\n", strsignal(sig), (void *)at);
+         if (at - base < 0x100000000ull) fprintf(f, "  that is guest address 0x%08X\n", (uint32_t)(at - base));
+         report_where(f);
++#ifdef __PROSPERO__
++        fprintf(f, "  host rip %p, crash handler at %p\n", (void *)(uintptr_t)((ucontext_t *)uc)->uc_mcontext.mc_rip, (void *)&crash);
++#endif
+         fprintf(f, "  native stack:\n");
+         fflush(f);
+         void *bt[32];
+diff --git a/pcrecomp/runtime/win32hle/gdidc.c b/pcrecomp/runtime/win32hle/gdidc.c
+index 83897df..d6ed243 100644
+--- a/pcrecomp/runtime/win32hle/gdidc.c
++++ b/pcrecomp/runtime/win32hle/gdidc.c
+@@ -263,6 +263,13 @@ const char *hle_font_file(const char *face, int bold, int italic) {
+     const char *family = "Liberation Sans", *style = bold && italic ? "Bold Italic" : bold ? "Bold" : italic ? "Italic" : "Regular";
+     if (!strncasecmp(face, "Times", 5) || !strcasecmp(face, "MS Serif") || !strcasecmp(face, "Georgia")) family = "Liberation Serif";
+     else if (!strncasecmp(face, "Courier", 7) || !strcasecmp(face, "Fixedsys") || !strcasecmp(face, "Terminal")) family = "Liberation Mono";
++#ifdef __PROSPERO__
++    snprintf(path, sizeof path, "/app0/fonts/%s-%s.ttf", strstr(family, "Serif") ? "LiberationSerif" : strstr(family, "Mono") ? "LiberationMono" : "LiberationSans",
++             bold && italic ? "BoldItalic" : bold ? "Bold" : italic ? "Italic" : "Regular");
++    if (access(path, R_OK) == 0) return path;
++    snprintf(path, sizeof path, "/app0/fonts/%s-Regular.ttf", strstr(family, "Serif") ? "LiberationSerif" : strstr(family, "Mono") ? "LiberationMono" : "LiberationSans");
++    return access(path, R_OK) == 0 ? path : NULL;
++#endif
+     char cmd[256];
+     snprintf(cmd, sizeof cmd, "fc-match -f '%%{file}' '%s:style=%s' 2>/dev/null", family, style);
+     FILE *p = popen(cmd, "r");
+diff --git a/pcrecomp/runtime/win32hle/guest_mem.c b/pcrecomp/runtime/win32hle/guest_mem.c
+index fb5e250..3971489 100644
+--- a/pcrecomp/runtime/win32hle/guest_mem.c
++++ b/pcrecomp/runtime/win32hle/guest_mem.c
+@@ -22,6 +22,9 @@
+ #include <unistd.h>
+ #include <sys/mman.h>
+ #include "win32hle.h"
++#ifdef __PROSPERO__
++#include "guestmem.h"
++#endif
+ 
+ #ifndef MAP_FIXED_NOREPLACE
+ #define MAP_FIXED_NOREPLACE 0x100000
+@@ -157,6 +160,13 @@ uint32_t hle_va_bad(const void *p) {
+ }
+ 
+ static void mem_init_once(void) {
++#ifdef __PROSPERO__
++    g_host_page = 0x4000;
++    uint8_t *window = ps5_guest_reserve();
++    if (!window) hle_fatal("cannot reserve the guest's 4 GB at %p", (void *)(uintptr_t)(RECOMP_MEM_BASE));
++    g_mem_base = (ptrdiff_t)window;
++    return;
++#endif
+     g_host_page = (size_t)getpagesize();
+     /* Nothing is accessible until reserved, page zero included: a guest NULL
+      * (or a VA nobody handed out) faults, as it would on Windows. */
+@@ -187,6 +197,11 @@ static uint8_t *host(uint32_t va) { return (uint8_t *)g_mem_base + va; }
+ 
+ /* Fresh zero pages over [va, va+size), host-page aligned, with prot. */
+ static int remap(uint32_t va, uint64_t size, int prot) {
++#ifdef __PROSPERO__
++    if (prot && ps5_guest_commit(va, size)) return -1;    /* release keeps the backing: zeroed either way */
++    ps5_guest_zero(va, size);
++    return 0;
++#endif
+     void *p = mmap(host(va), (size_t)size, prot, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | (prot ? 0 : MAP_NORESERVE), -1, 0);
+     return p == (void *)host(va) ? 0 : -1;
+ }
+diff --git a/pcrecomp/runtime/win32hle/hle_path.c b/pcrecomp/runtime/win32hle/hle_path.c
+index 1a321ce..dd04b1c 100644
+--- a/pcrecomp/runtime/win32hle/hle_path.c
++++ b/pcrecomp/runtime/win32hle/hle_path.c
+@@ -327,6 +327,9 @@ static int host_path_plain(const char *guest, char *out, size_t n) {
+         snprintf(out, n, "%s", anchor);
+         while (*p == '\\' || *p == '/') p++;
+     }
++#ifdef __PROSPERO__
++    else if (!out[0] && !getcwd(out, n)) out[0] = 0;       /* no kernel working directory: ps5_launch.c's */
++#endif
+     while (*p) {
+         const char *e = p;
+         while (*e && *e != '\\' && *e != '/') e++;
+diff --git a/pcrecomp/runtime/win32hle/mss.c b/pcrecomp/runtime/win32hle/mss.c
+index 605a633..68de4c3 100644
+--- a/pcrecomp/runtime/win32hle/mss.c
++++ b/pcrecomp/runtime/win32hle/mss.c
+@@ -297,6 +297,7 @@ typedef struct {
+     uint32_t frames, cap;
+     uint32_t loop_from, loop_to;                         /* a sample's loop block, in frames; to 0: its end */
+     double pos;                                          /* in frames of pcm */
++    int borrowed_fd;          /* fd is the game's own: not ours to close */
+     int fd;                                              /* a stream's file (-1: none), where its .wav starts in it, */
+     long base;                                           /* and where in its data it is */
+     uint32_t data_pos, before;                           /* before: the frames of its earlier pieces */
+@@ -535,7 +536,8 @@ static voice_t *voice_new(int stream) {                  /* with g_mss held */
+     return NULL;
+ }
+ static void voice_free(voice_t *v) {                     /* with g_mss held */
+-    if (v->fd >= 0) close(v->fd), v->fd = -1;
++    if (v->fd >= 0 && !v->borrowed_fd) close(v->fd);
++    v->fd = -1, v->borrowed_fd = 0;
+     v->used = 0, v->frames = 0;
+     set_status(v, SMP_FREE);
+ }
+@@ -753,7 +755,7 @@ static void d_sample_status(void) {
+ static void d_open_stream(void) {
+     char host[1024];
+     const char *name = ASTR(1);
+-    int f = -1;
++    int f = -1, borrowed = 0;
+     long base = 0;
+     if (name && name[0] == '\\' && name[1] == '\\') {
+         const char *d = name;
+@@ -761,7 +763,15 @@ static void d_open_stream(void) {
+         char *end;
+         unsigned long h = strtoul(d, &end, 10);
+         int fd = *d && !*end ? hle_file_fd((uint32_t)h) : -1;
+-        if (fd >= 0 && (f = dup(fd)) >= 0) base = lseek(fd, 0, SEEK_CUR);
++        if (fd >= 0) {
++            f = dup(fd);
++#ifdef __PROSPERO__
++            /* a title may be refused dup: the stream reads with pread, so the game's descriptor serves as it is */
++            if (f < 0) f = fd, borrowed = 1;
++#endif
++            if (f >= 0) base = lseek(fd, 0, SEEK_CUR);
++        } else
++            fprintf(stderr, "[mss] AIL_open_stream: %lu is no open file\n", h);
+     } else if (name && hle_host_path(name, host, sizeof host)) f = open(host, O_RDONLY | O_CLOEXEC);
+     uint8_t head[4096];
+     ssize_t n = f >= 0 ? pread(f, head, sizeof head, base) : 0;
+@@ -770,19 +780,19 @@ static void d_open_stream(void) {
+     wavinfo w;
+     if (n <= 0 || total <= 0 || !wav_parse(head, (uint32_t)n, (uint32_t)total, &w)) {
+         fprintf(stderr, "[mss] AIL_open_stream(%s): %s\n", name ? name : "(null)", f >= 0 ? "not a .wav this Miles plays" : "no such file");
+-        if (f >= 0) close(f);
++        if (f >= 0 && !borrowed) close(f);
+         RET(0, 3);
+     }
+     pthread_mutex_lock(&g_mss);
+     voice_t *v = voice_new(1);
+     if (v) {
+-        v->fd = f, v->base = base, v->w = w, v->rate = w.rate;
++        v->fd = f, v->borrowed_fd = borrowed, v->base = base, v->w = w, v->rate = w.rate;
+         set_status(v, SMP_STOPPED);
+         const char *base = strrchr(name, '\\');
+         snprintf(v->name, sizeof v->name, "%s", base ? base + 1 : name);
+     }
+     pthread_mutex_unlock(&g_mss);
+-    if (!v) { close(f); RET(0, 3); }
++    if (!v) { if (!borrowed) close(f); RET(0, 3); }
+     TRACE("AIL_open_stream(%s) = %08X: %d Hz, %d ch, %d bit, %u bytes\n", name, v->h, w.rate, w.channels, w.bits, w.data_len);
+     RET(v->h, 3);
+ }
+diff --git a/pcrecomp/runtime/win32hle/screen.c b/pcrecomp/runtime/win32hle/screen.c
+index 5d2182b..55c9f92 100644
+--- a/pcrecomp/runtime/win32hle/screen.c
++++ b/pcrecomp/runtime/win32hle/screen.c
+@@ -102,6 +102,9 @@ static int is_fullscreen(void) {
+     return g_fullscreen;
+ }
+ static void set_fullscreen(int on) {
++#ifdef __PROSPERO__
++    (void)on; return;
++#endif
+     g_fullscreen = on, g_menu_depth = 0;
+ #ifdef __EMSCRIPTEN__
+     (void)on;                                              /* the page does it, on the key itself (a gesture) */
+@@ -340,6 +343,27 @@ static void save_shown(void) {
+         fprintf(stderr, "[screen] %s: %s\n", g_shown_file, SDL_GetError());
+     SDL_FreeSurface(s);
+ }
++#ifdef __PROSPERO__
++static void present_frame(int flip);
++/* Every 5 s: how many frames reached the screen and what showing them cost the game's thread. */
++static void present(int flip) {
++    static uint32_t since;
++    static double spent;
++    static unsigned shown;
++    uint32_t before = g_last_present;
++    Uint64 t0 = SDL_GetPerformanceCounter();
++    present_frame(flip);
++    if (g_last_present == before) return;
++    spent += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency(), shown++;
++    if (!since) since = g_last_present;
++    else if (g_last_present - since >= 5000) {
++        fprintf(stderr, "[screen] %.1f frames/s shown, %.1f ms each, picture %dx%d\n", shown * 1000.0 / (g_last_present - since),
++                spent / shown, g_src_w, g_src_h);
++        since = g_last_present, spent = 0, shown = 0;
++    }
++}
++#define present present_frame
++#endif
+ /* flip: the game flipped, and this frame is shown, paced (pace). */
+ static void present(int flip) {
+     const uint8_t *px;
+@@ -409,6 +433,12 @@ static void present(int flip) {
+         hd = g_hd && hle_screen_compose_hook(px, pitch, w, h, g_hd);
+     }
+     int ww, wh;
++#ifdef __PROSPERO__
++    /* The window is made the picture's size, so SDL's software renderer copies it 1:1 and the GPU does the
++     * enlarging (ps5_present.cpp). Scaling to 1920x1080 on the CPU cost more than the game did. */
++    SDL_GetWindowSize(g_win, &ww, &wh);
++    if (ww != (hd ? 2 * w : w) || wh != (hd ? 2 * h : h)) SDL_SetWindowSize(g_win, hd ? 2 * w : w, hd ? 2 * h : h);
++#endif
+     SDL_GetRendererOutputSize(g_ren, &ww, &wh);
+     if ((long long)ww * h > (long long)wh * w) g_dst.h = wh, g_dst.w = (int)((long long)wh * w / h);
+     else g_dst.w = ww, g_dst.h = (int)((long long)ww * h / w);
+@@ -542,6 +572,9 @@ static void present(int flip) {
+         }
+     }
+ }
++#ifdef __PROSPERO__
++#undef present
++#endif
+ 
+ /* Who shows the cursor. A DirectDraw game draws its own into the picture, so
+  * by default the window has none. A game whose menus are Win32 dialogs (Red
+@@ -926,6 +959,10 @@ void hle_screen_pump(void) {
+ #endif
+     SDL_Event e;
+     if (g_win) update_cursor();
++#ifdef __PROSPERO__
++    void ps5_input_poll(SDL_Window *, const SDL_Rect *);   /* the pad and USB devices, as SDL events */
++    if (g_win) ps5_input_poll(g_win, &g_dst);
++#endif
+     while (g_win && SDL_PollEvent(&e)) {
+ #ifdef __EMSCRIPTEN__
+         if (getenv("RA2_INPUT_TRACE") || g_input_trace) {
+@@ -1056,6 +1093,9 @@ static void primary_changed(void) {
+ }
+ 
+ int hle_screen_open(const char *title, int fullscreen, int headless) {
++#ifdef __PROSPERO__
++    fullscreen = 0;   /* a full-screen window keeps the display's size: this one follows the picture's */
++#endif
+     g_headless = headless, g_fullscreen = g_full_told = fullscreen;
+     hle_set_pump_hook(hle_screen_pump);
+     hle_input_relative_hook = want_relative;

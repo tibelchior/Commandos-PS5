@@ -1,0 +1,14 @@
+# Never commit the game, anything derived from it, or build output.
+/upstream/
+/third_party/SDL2/
+/dist/
+/work/
+/gog/
+# Console icon and wallpaper are the game's own artwork: bring your own, see art/README.md
+/art/**/*.png
+/art/**/*.jpg
+.DS_Store
+*.o
+*.a
+*.log
+__pycache__/
