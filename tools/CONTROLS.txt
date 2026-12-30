@@ -24,4 +24,29 @@ L1 + D-pad right    move the knapsack to the other side
 L3 + R3             performance panel
 
 Click a save or player name with Cross for the on-screen keyboard.
-A USB mouse and keyboard work as on a PC (create data/no-kbm to turn that off).
+
+USB keyboard and mouse (tested on the console and working)
+They work as on a PC; create data/no-kbm to turn them off.
+
+Left click          select, move, use; double click to run
+Right click         put away the current item or action
+Right button drag   draw a box to select several commandos
+1 ... 7             select a commando
+C / S               lie down / stand up
+H / X / G           hand / knife / pistol
+R / M / E           sniper rifle / machine gun / grenade
+B / A               place bomb / detonate it
+Q / I               set down decoy / switch it on and off
+J / T / D           trap or harpoon / dinghy / diving gear or distract
+K / L               first aid / lethal injection
+U / F / W           uniform / shovel / pliers
+Ctrl + click        fire from a vehicle
+Shift + click       see an enemy's view
+Alt + click         camera follows the target
+keypad + - *        zoom in / out / normal
+Tab                 knapsack on the left or right
+F1 / P / Esc        help / pause / menu
+F2 ... F7           screen modes
+Ctrl + S / Ctrl + L quick save / quick load
+Ctrl + B            mission briefing
+F10                 picture settings

@@ -5,7 +5,7 @@
  * Pad: left stick pointer, right stick scroll the map, Cross left click, Circle right click (held and moved:
  * a box that selects the men inside it),
  * Triangle stand up or crawl, Square the next thing in the knapsack, L2/R2 previous/next commando,
- * D-pad up H (hand), down X (knife), right G (pistol), left the man's own speciality (rifle, uniform, decoy ...),
+ * D-pad up H (hand), down X (knife), right the pistol (G; BCD: Q), left the man's own speciality (rifle, uniform, decoy ...),
  * L1 held Ctrl (fire from a vehicle), R1 held Shift (enemy's view), L3/R3 zoom in/out,
  * Options Esc, touchpad click F10 (picture settings).
  * With L1 held: Options quick save, touchpad quick load, R2 game speed, D-pad left F1, right Tab.
@@ -133,12 +133,29 @@ static char next_in_bag(void)
     return last = keys[(at + 1) % n];
 }
 
+/* The hot keys differ between the games: Beyond the Call of Duty's pistol is Q (G is the Dutch contact's own
+ * second one), and its men carry other things. */
+#ifndef GAME_BTCOD
+#define PISTOL_KEY   SDL_SCANCODE_G
+#define SPECIALITIES "RUJQBEDMLK"
+#else
+#define PISTOL_KEY   pistol()
+#define SPECIALITIES "UBEDGFITWNAJK"
+static SDL_Scancode pistol(void)
+{
+    char keys[40];
+    int n = game_bag(keys, 40), q = 0, g = 0;
+    for (int i = 0; i < n; i++) q |= keys[i] == 'Q', g |= keys[i] == 'G';
+    return g && !q ? SDL_SCANCODE_G : SDL_SCANCODE_Q;
+}
+#endif
+
 /* D-pad left: what only this man has. */
 static char speciality(void)
 {
     char keys[40];
     int n = game_bag(keys, 40);
-    for (const char *w = "RUJQBEDMLK"; *w; w++)
+    for (const char *w = SPECIALITIES; *w; w++)
         for (int i = 0; i < n; i++)
             if (keys[i] == *w) return *w;
     return 'K';
@@ -246,7 +263,7 @@ static void pad(float dt)
         switch (bit) {
         case UP: sc = SDL_SCANCODE_H; break;
         case LEFT: sc = shifted ? SDL_SCANCODE_F1 : letter(speciality()); break;
-        case RIGHT: sc = shifted ? SDL_SCANCODE_TAB : SDL_SCANCODE_G; break;
+        case RIGHT: sc = shifted ? SDL_SCANCODE_TAB : PISTOL_KEY; break;
         case DOWN: sc = SDL_SCANCODE_X; break;
         case SQUARE: if ((k = next_in_bag())) sc = letter(k); break;
         case TRIANGLE: {
@@ -356,11 +373,16 @@ static void usb_mouse_and_keyboard(void)
     }
 }
 
-/* The game holds every frame for the seconds in this double of comandos.exe (0.05: 20 a second), and moves things by
- * speed times the same number (0x5FBCDD). The community's "30 fps fix" shortens it. What counts frames instead of
+/* The game holds every frame for the seconds in this double of its exe (0.05: 20 a second), and moves things by
+ * speed times the same number (BEL 0x5FBCDD, and the matching function in BCD). The community's "30 fps fix" shortens it. What counts frames instead of
  * seconds (animations, among others) then runs faster: that is the speed the player is choosing. L1+R2 goes round
  * 20 (the game's own, and the default), 25 (the 1998 CD's) and 30; the choice is kept in data/fps. */
-#define FRAME_SECONDS (*(volatile double *)(uintptr_t)(RECOMP_MEM_BASE + 0x6E1A40ull))
+#ifndef GAME_BTCOD
+#define FRAME_SECONDS_AT 0x6E1A40ull
+#else
+#define FRAME_SECONDS_AT 0x685368ull
+#endif
+#define FRAME_SECONDS (*(volatile double *)(uintptr_t)(RECOMP_MEM_BASE + FRAME_SECONDS_AT))
 static int g_fps;
 
 static void frame_rate(int next)

@@ -54,7 +54,35 @@ Copy `dist/PPSA94100` to `/data/homebrew/PPSA94100`. The log is `data/commandos.
 Clicking the name of a saved game or of a player with Cross opens an on-screen keyboard: Cross types, Square
 deletes, Triangle is a space, L1 changes case, R1 or Options is OK, Circle cancels.
 
-A USB mouse and keyboard work as on a PC (create `data/no-kbm` to turn that off).
+### USB keyboard and mouse
+
+Tested on the console and working. They work as on a PC; create `data/no-kbm` to turn them off.
+
+| Mouse / keyboard | Game |
+| --- | --- |
+| Left click | Select, move, use; double click to run |
+| Right click | Put away the current item or action |
+| Right button held and dragged | Draw a box to select several commandos |
+| 1 ... 7 | Select a commando |
+| C / S | Lie down / stand up |
+| H / X / G | Hand / knife / pistol |
+| R / M / E / B / A | Sniper rifle / machine gun / grenade / place bomb / detonate it |
+| Q / I | Set down decoy / switch it on and off |
+| J / T / D | Trap or harpoon / launch dinghy / diving gear or distract |
+| K / L | First aid / lethal injection |
+| U / F / W | Uniform / shovel / pliers |
+| Ctrl + click | Fire from a vehicle |
+| Shift + click | See an enemy's view |
+| Alt + click | Camera follows the target |
+| + / - / * (keypad) | Zoom in / out / normal |
+| Tab | Knapsack on the left or right |
+| F1 / P / Esc | Help / pause / menu |
+| F2 ... F7 | Screen modes |
+| Ctrl + S / Ctrl + L | Quick save / quick load |
+| Ctrl + B | Mission briefing |
+| F10 | Picture settings |
+
+Names of saved games and players are typed directly.
 
 ## What is here
 

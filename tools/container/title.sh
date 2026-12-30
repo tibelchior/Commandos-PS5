@@ -31,11 +31,11 @@ for name in fnmatch isatty mkstemp readlink link symlink pathconf setsid setpgid
 done
 printf '};\n' >> "$W/compat-local.map"
 
-# The game's functions that ps5_game.c stands in front of: each game's own addresses (the thunks its vtables
-# point to), in the order engine window, saved-game line, player line, game engine, settings writer.
+# The game's functions that ps5_game.c stands in front of (its HOOK_* addresses: what each game's vtables point
+# to), in the order engine window, saved-game line, player line, game engine, settings writer.
 case $GAME in
     bel)   HOOKS="0040D1E3 00409EAD 00402289 0040ABC8 00404999" ;;
-    btcod) HOOKS="@BCD_HOOKS@" ;;
+    btcod) HOOKS="005F4B30 0054F690 005509C0 005248B0 0055CB40" ;;
 esac
 wraps=(); for h in $HOOKS; do wraps+=("--wrap=sub_$h"); done
 

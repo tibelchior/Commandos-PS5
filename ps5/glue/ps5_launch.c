@@ -1,9 +1,9 @@
 /* Launch glue for the installed title. The console mounts the title folder as /app0:
  *   /app0/game/     your Commandos folder (GOG), read only
- *   /app0/rebased/  comandos.exe prepared by the build (tools/rebase.py)
+ *   /app0/rebased/  comandos.exe (BCD: coman_mp.exe) prepared by the build (tools/rebase.py)
  *   /app0/fonts/    Liberation fonts
  *   /app0/data/     everything written: commandos.log (previous run commandos.prev.log), saves, settings
- * If /app0/data cannot be written, /data/commandos is used instead. */
+ * If /app0/data cannot be written, /data/commandos (BCD: /data/commandos_bcd) is used instead. */
 #include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -18,6 +18,16 @@ int __real_main(int argc, char **argv);
 void __real_exit(int code);
 void __real__exit(int code);
 int sceSystemServiceLoadExec(const char *path, char *const argv[]);
+
+#ifndef GAME_BTCOD
+#define GAME_TITLE "Commandos: Behind Enemy Lines"
+#define GAME_EXE   "Comandos.exe"
+#define FALLBACK   "/data/commandos"
+#else
+#define GAME_TITLE "Commandos: Beyond the Call of Duty"
+#define GAME_EXE   "coman_mp.exe"
+#define FALLBACK   "/data/commandos_bcd"
+#endif
 
 static char g_data[256] = "/app0/data";
 static char g_cwd[1024] = "/app0";
@@ -118,7 +128,7 @@ static void *game_thread(void *arg)
 int __wrap_main(int argc, char **argv)
 {
     (void)argc, (void)argv;
-    if (!writable(g_data)) { snprintf(g_data, sizeof g_data, "/data/commandos"); mkdir(g_data, 0777); }
+    if (!writable(g_data)) { snprintf(g_data, sizeof g_data, FALLBACK); mkdir(g_data, 0777); }
     char log[300], prev[300];
     snprintf(log, sizeof log, "%s/commandos.log", g_data);
     snprintf(prev, sizeof prev, "%s/commandos.prev.log", g_data);
@@ -127,10 +137,10 @@ int __wrap_main(int argc, char **argv)
     if (freopen(log, "a", stderr)) setvbuf(stderr, NULL, _IOLBF, 0);
     if (freopen(log, "a", stdout)) setvbuf(stdout, NULL, _IOLBF, 0);
     time_t now = time(NULL);
-    fprintf(stderr, "[ps5] Commandos: Behind Enemy Lines starting, %s", ctime(&now));
+    fprintf(stderr, "[ps5] " GAME_TITLE " starting, %s", ctime(&now));
     fprintf(stderr, "[ps5] data %s, main at %p\n", g_data, (void *)&__wrap_main);
     struct stat st;
-    fprintf(stderr, "[ps5] /app0/game/Comandos.exe %s\n", stat("/app0/game/Comandos.exe", &st) ? "MISSING" : "present");
+    fprintf(stderr, "[ps5] /app0/game/" GAME_EXE " %s\n", stat("/app0/game/" GAME_EXE, &st) ? "MISSING" : "present");
 
     /* SDL has no window system or sound server here: its dummy drivers, with frames and sound routed by the patch */
     SDL_SetHint(SDL_HINT_VIDEODRIVER, "dummy");
