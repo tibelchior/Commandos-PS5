@@ -1,22 +1,24 @@
 # Commandos: Behind Enemy Lines on PS5
 
-A PS5 homebrew port of Pyro Studios' Commandos: Behind Enemy Lines (1998), built from your own GOG copy on top of
-[Norther85's static recompilation](https://github.com/Norther85/Commandos-Ammo-Pack-recompilation-win11-mac)
+A PS5 homebrew port of Pyro Studios' Commandos: Behind Enemy Lines (1998), built from your own GOG copy on
+top of [Norther85's static recompilation](https://github.com/Norther85/Commandos-Ammo-Pack-recompilation-win11-mac)
 and sp00nz's [pcrecomp](https://github.com/sp00nznet/pcrecomp). The game's x86 program is translated to C on your
 computer and compiled for the console.
+
+Beyond the Call of Duty is a separate project: [Commandos-BCD-PS5](https://github.com/tibelchior/Commandos-BCD-PS5).
 
 **No game files or recompiled game code are in this repository.**
 
 ## Status
 
-Runs on a console: missions, speech and the 1280x720 picture work. The game has not been played from start to
-finish. Network play is not offered. Beyond the Call of Duty is not part of this port yet.
+Title `PPSA94100`. Runs on a console: missions, speech and the 1280x720 picture work. It has not been played from
+start to finish. Network play is not offered.
 
 ## You need
 
 - A PS5 able to run homebrew from `/data/homebrew`.
-- The GOG installer of *Commandos: Behind Enemy Lines* (its language is the game's). The port is made for the
-  `comandos.exe` with SHA-256 starting `349fab97`.
+- The GOG installer of the game (its language is the game's). The port is made for its `comandos.exe` with SHA-256
+  starting `349fab97`.
 - To build: macOS or Linux with Docker, `git`, `python3`, `curl`, `rsync` and `innoextract`, and about 20 GB free.
 
 ## Build
@@ -26,7 +28,8 @@ finish. Network play is not offered. Beyond the Call of Duty is not part of this
     ./build.sh title
     ./build.sh package
 
-Copy `dist/PPSA94100` to `/data/homebrew/PPSA94100`. The log is `data/commandos.log`.
+Copy `dist/PPSA94100` to `/data/homebrew/PPSA94100`. The title keeps its log in `data/commandos.log`, with its saves and
+settings.
 
 ## Controls
 
@@ -51,7 +54,7 @@ Copy `dist/PPSA94100` to `/data/homebrew/PPSA94100`. The log is `data/commandos.
 | L1 + D-pad left / right | Help (F1) / knapsack side (Tab) |
 | L3 + R3 | Performance panel |
 
-Clicking the name of a saved game or of a player with Cross opens an on-screen keyboard: Cross types, Square
+Clicking the name of a saved game or of a player, or the mission password box, with Cross opens an on-screen keyboard: Cross types, Square
 deletes, Triangle is a space, L1 changes case, R1 or Options is OK, Circle cancels.
 
 ### USB keyboard and mouse
@@ -90,7 +93,8 @@ Names of saved games and players are typed directly.
 | --- | --- |
 | `build.sh`, `tools/`, `docker/` | The build: unpack, recompile, cross-compile, package |
 | `ps5/glue/` | Console code: display, sound, pad, keyboard, guest memory |
-| `ps5/glue/ps5_game.c` | What the pad reads from the game and asks of it (addresses of `comandos.exe`) |
+| `ps5/glue/ps5_game.c` | What the pad reads from the game and asks of it (addresses of the game's program) |
+| `tools/game.sh` | The game: title ID, program, archive |
 | `ps5/shim/` | A small SDL_ttf stand-in on stb_truetype |
 | `patches/commandos-ps5.patch` | Changes to the recompilation project's runtime, applied to the pinned commit |
 

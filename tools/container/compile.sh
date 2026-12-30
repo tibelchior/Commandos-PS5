@@ -7,7 +7,7 @@ RADV=$VK/.deps/native/radv-release
 P=/work/upstream/pcrecomp
 G=/work/upstream/commandos-recomp
 GEN=$G/$GAME/src/recomp/gen
-[ -f "$GEN/recomp_dispatch.c" ] || { echo "no lifted code: run GAME=$GAME ./build.sh lift first" >&2; exit 2; }
+[ -f "$GEN/recomp_dispatch.c" ] || { echo "no lifted code: run ./build.sh lift first" >&2; exit 2; }
 B=$OUT/obj$SUFFIX LOGS=$OUT/logs$SUFFIX; mkdir -p "$B/gen" "$B/rt" "$B/glue" "$LOGS"
 CC="$SDK/bin/prospero-clang"
 MEM="-DRECOMP_MEM_BASE=0x1000000000ull -DRECOMP_LOCAL_REGS -DRECOMP_RETADDR=0u"
@@ -47,9 +47,7 @@ for f in "$P"/runtime/win32hle/*.c; do case $f in *_selftest.c) ;; *) one "$B/rt
 one "$B/rt" "$P/runtime/cdda/cdda.c"
 one "$B/rt" "$G/$GAME/mac/port.c" $WIDE
 for f in "$G/src/runtime/wide.c" "$G/src/runtime/mac.c"; do one "$B/rt" "$f" $WIDE "-DARCHIVE=\"$ARCHIVE\""; done
-# the console code knows which game it serves (ps5_game.c's addresses, names)
-GAMEDEF=; [ $GAME = btcod ] && GAMEDEF=-DGAME_BTCOD
-for f in /work/ps5/glue/*.c /work/ps5/shim/*.c; do one "$B/glue" "$f" $GAMEDEF; done
+for f in /work/ps5/glue/*.c /work/ps5/shim/*.c; do one "$B/glue" "$f"; done
 for s in ps5_present ps5_audio ps5_keyboard; do
     "$SDK/bin/prospero-clang++" -std=gnu++20 -O2 -g -DNDEBUG -Wall -I"$RADV/include" -I"$OUT/sdl2-inc/SDL2" -c "/work/ps5/glue/$s.cpp" -o "$B/glue/$s.o" \
         > "$LOGS/cc-$s.log" 2>&1 || { echo "--- $s"; grep -m10 error "$LOGS/cc-$s.log"; fail=1; }

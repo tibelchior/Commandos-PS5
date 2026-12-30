@@ -9,7 +9,7 @@ Square              next thing in the knapsack
 L2 / R2             previous / next commando
 D-pad up            hand
 D-pad down          knife
-D-pad right         pistol
+D-pad right         pistol (G)
 D-pad left          his speciality (rifle, uniform, harpoon, decoy, bomb ... or first aid)
 L1 held             Ctrl (fire from a vehicle)
 R1 held             Shift (see an enemy's view)
@@ -23,7 +23,7 @@ L1 + D-pad left     help
 L1 + D-pad right    move the knapsack to the other side
 L3 + R3             performance panel
 
-Click a save or player name with Cross for the on-screen keyboard.
+Click a save name, player name or the mission password with Cross for the on-screen keyboard.
 
 USB keyboard and mouse (tested on the console and working)
 They work as on a PC; create data/no-kbm to turn them off.

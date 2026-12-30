@@ -1,10 +1,10 @@
 #!/bin/bash
-# Commandos for the PS5, from your own GOG copy: Behind Enemy Lines, or with GAME=btcod Beyond the Call of Duty.
+# Commandos: Behind Enemy Lines for the PS5, from your own GOG copy.
 #   ./build.sh toolchain  once: PS5 SDK, RADV and signing tool into a Docker volume (1-2 h)
 #   ./build.sh lift       unpack your GOG installer and recompile the game's program to C (on this Mac)
-#   ./build.sh title      cross-compile, link and sign: dist/PPSA94100 (btcod: PPSA94101)
+#   ./build.sh title      cross-compile, link and sign: dist/PPSA94100
 #   ./build.sh package    copy the game files and fonts into the title (then copy that folder to /data/homebrew)
-# Options: GAME (bel, the default, or btcod), GOG_DIR (folder with the GOG installer; its language is the game's), BUILD_VOLUME, BUILD_IMAGE (the other ports' toolchain as it is).
+# Options: GOG_DIR (folder with the GOG installer; its language is the game's), BUILD_VOLUME, BUILD_IMAGE (the other ports' toolchain as it is).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 source "$HERE/tools/pins.env"
@@ -40,8 +40,7 @@ case $STEP in
     lift)
         sources
         if [ ! -f "$GAMEDIR/$EXE" ]; then
-            if [ $GAME = bel ]; then names=("setup_commandos_-_behind_enemy_lines_*.exe" "Setup CBEL.exe")
-            else names=("setup_commandos_-_beyond_the_call_of_duty_*.exe" "Setup CBTCOD.exe"); fi
+            names=("setup_commandos_-_behind_enemy_lines_*.exe" "Setup CBEL.exe")
             setup=
             for name in "${names[@]}"; do
                 for f in "$GOG"/$name; do
@@ -79,7 +78,7 @@ case $STEP in
         done ;;
     package)
         out=$HERE/dist/$TITLE_ID
-        [ -f "$out/eboot.bin" ] || die "no title yet: run GAME=$GAME ./build.sh title first"
+        [ -f "$out/eboot.bin" ] || die "no title yet: run ./build.sh title first"
         mkdir -p "$out/game" "$out/rebased" "$out/fonts" "$out/data"
         # the game folder without the Windows programs and GOG's own files
         rsync -a --include "$EXE" --exclude '*.exe' --exclude '*.dll' --exclude '*.DLL' --exclude 'goggame-*' \

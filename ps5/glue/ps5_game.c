@@ -1,24 +1,6 @@
 /* What the pad needs to know from the game, and the one thing it asks the game to do: select the
- * next commando. It also fills in the two lines of text the game has (the name of a saved game and
- * of a player) from the on-screen keyboard. One source for both games: GAME_BTCOD picks Beyond the Call of Duty's
- * addresses (coman_mp.exe), otherwise they are Behind Enemy Lines' (comandos.exe), both the GOG releases that
- * are lifted. The two share the engine; BCD's were found by matching the functions that use them.
- *
- * The objects (offsets: BEL / BCD):
- *   engine  the game window (ClassVentanaEngine). No global holds it, so it is taken from its own message handler
- *           (title.sh links with --wrap on what the vtable points to).
- *   visor   [engine+0x95C], the in-mission interface; [visor+0x388 / 0x38C] is the engine again.
- *             knapsack 0x320 / 0x328, crawl button 0x334 / 0x33C, top bar 0x348 / 0x350,
- *             "nobody" 0x378 / 0x37C, the selected one 0x380 / 0x384.
- *   faces   [[top bar]+0x7C], the portraits at the top: +0x84 how many, +0x88 their names.
- *   knapsack  its things from +0x7C, their number at +0x11C (40 at most) / +0x20C (100 at most).
- *             BEL: each thing has its hot key at +0x128. BCD: the game looks the key up in a table for the kind of
- *             man selected ([selected+0x13C0] indexes 0x6E3BF8): {key, thing's id} pairs, the id -1 ends it.
- *   text lines  saved game (ClassLineaGrabaPartida): +0x28 text (20), +0x34 being edited, +0x38 cursor.
- *             player name (ClassLineaUser): +0x28 text, +0x2C its length, +0x30 being edited, +0x34 cursor.
- *           Their handler takes a character as itself, -0x1D as Enter and -1 as Esc.
- * Everything is checked before it is followed: the objects exist only during a mission.
- */
+ * next commando. It also fills in the game's text lines (the name of a saved game or
+ * of a player, the mission password) from the on-screen keyboard. The addresses are of Commandos: Behind Enemy Lines. */
 #include <stdint.h>
 #include <stdio.h>
 #include <SDL.h>
@@ -29,7 +11,6 @@
 #define G32(a) (*(volatile uint32_t *)(uintptr_t)(RECOMP_MEM_BASE + (uint32_t)(a)))
 #define G8(a)  (*(volatile uint8_t *)(uintptr_t)(RECOMP_MEM_BASE + (uint32_t)(a)))
 
-#ifndef GAME_BTCOD
 #define ENGINE_VT      0x6FB01Cu
 #define V_ENGINE       0x388
 #define V_BAG          0x320
@@ -45,6 +26,7 @@
 #define SAVE_LINE_FN   0x5A5D00u
 #define USER_LINE_VT   0x6F4300u
 #define USER_LINE_FN   0x5A76E0u
+#define PASS_LINE_VT   0x6F42C0u
 #define SCREEN         0x7B72E4u          /* the screen object, and its width */
 #define SCREEN_W       0x2C
 #define SETTINGS_DIR   0x7D0FA8u          /* the folder the settings are written in */
@@ -56,33 +38,6 @@
 #define HOOK_USER_LINE 00402289
 #define HOOK_JUEGO     0040ABC8
 #define HOOK_WRITER    00404999
-#else
-#define ENGINE_VT      0x69D86Cu
-#define V_ENGINE       0x38C
-#define V_BAG          0x328
-#define V_CRAWL        0x33C
-#define V_TOPBAR       0x350
-#define V_NOBODY       0x37C
-#define V_SELECTED     0x384
-#define TOPBAR_VT      0x69DDD4u
-#define FACES_VT       0x69E0DCu
-#define FIND_COMMANDO  0x5B4080u
-#define CLICK_COMMANDO 0x5B6CC0u
-#define SAVE_LINE_VT   0x690458u
-#define SAVE_LINE_FN   0x54F690u
-#define USER_LINE_VT   0x6905C0u
-#define USER_LINE_FN   0x5509C0u
-#define SCREEN         0x731034u
-#define SCREEN_W       0x20
-#define SETTINGS_DIR   0x731750u
-#define J_SETTINGS     0x1420
-#define WRITE_SETTINGS 0x55CB40u
-#define HOOK_WINDOW    005F4B30
-#define HOOK_SAVE_LINE 0054F690
-#define HOOK_USER_LINE 005509C0
-#define HOOK_JUEGO     005248B0
-#define HOOK_WRITER    0055CB40
-#endif
 
 #define PASTE2(a, b) a##b
 #define PASTE(a, b) PASTE2(a, b)
@@ -217,7 +172,6 @@ static void add_key(char *keys, int *n, int max, char k)
     keys[(*n)++] = k;
 }
 
-#ifndef GAME_BTCOD
 int game_bag(char *keys, int max)
 {
     uint32_t v = visor();
@@ -234,36 +188,12 @@ int game_bag(char *keys, int max)
     }
     return n;
 }
-#else
-/* As the interface's own key handler (0x5B6B30) finds it: the selected man's table, and for each of its keys
- * whether that thing is in the knapsack and not put away ([thing+0x124] 0). */
-int game_bag(char *keys, int max)
-{
-    uint32_t v = visor(), man = v ? selected(v) : 0;
-    uint32_t bag = v ? G32(v + V_BAG) : 0;
-    if (!man || !pointer(bag)) return 0;
-    uint32_t kind = G32(man + 0x13C0), count = G32(bag + 0x20C);
-    if (kind >= 12 || count > 100) return 0;
-    uint32_t table = G32(0x6E3BF8u + 4 * kind);
-    if (!pointer(table)) return 0;
-    int n = 0;
-    for (int e = 0; e < 40 && G32(table + 8 * e + 4) != 0xFFFFFFFFu; e++) {
-        uint32_t id = G32(table + 8 * e + 4);
-        for (uint32_t i = 0; i < count; i++) {
-            uint32_t item = G32(bag + 0x7C + 4 * i);
-            if (!pointer(item) || G32(item + 0x2C) != id) continue;
-            if (!G32(item + 0x124)) add_key(keys, &n, max, (char)G8(table + 8 * e));
-            break;                                       /* the game takes the first with the id */
-        }
-    }
-    return n;
-}
-#endif
 
-/* ---- the two text lines ---- */
+/* ---- the text lines: saved game, player, mission password ---- */
 typedef struct { uint32_t vtable, handler, editing, cursor, max_at, max; } Line;
-static const Line k_lines[2] = {{SAVE_LINE_VT, SAVE_LINE_FN, 0x34, 0x38, 0, 20},
-                                {USER_LINE_VT, USER_LINE_FN, 0x30, 0x34, 0x2C, 0}};
+static const Line k_lines[3] = {{SAVE_LINE_VT, SAVE_LINE_FN, 0x34, 0x38, 0, 20},
+                                {USER_LINE_VT, USER_LINE_FN, 0x30, 0x34, 0x2C, 0},
+                                {PASS_LINE_VT, USER_LINE_FN, 0x30, 0x34, 0x2C, 0}};  /* shares the player's handler */
 static uint32_t g_line;
 static const Line *g_kind;
 static int g_line_opened;
@@ -289,7 +219,11 @@ static void line_message(const Line *kind, void (*handler)(void))
 void REAL(HOOK_SAVE_LINE)(void);
 void WRAP(HOOK_SAVE_LINE)(void) { line_message(&k_lines[0], REAL(HOOK_SAVE_LINE)); }
 void REAL(HOOK_USER_LINE)(void);
-void WRAP(HOOK_USER_LINE)(void) { line_message(&k_lines[1], REAL(HOOK_USER_LINE)); }
+void WRAP(HOOK_USER_LINE)(void)
+{
+    int password = pointer(g_ecx) && G32(g_ecx) == PASS_LINE_VT;
+    line_message(&k_lines[password ? 2 : 1], REAL(HOOK_USER_LINE));
+}
 
 static int line_max(void)
 {
@@ -307,6 +241,7 @@ int game_text_opened(char *text, int capacity, int *max)
     int n = 0;
     while (n < *max && n < capacity - 1 && G8(from + n)) text[n] = (char)G8(from + n), n++;
     text[n] = 0;
+    if (g_kind == &k_lines[2] && text[0] == '-') text[0] = 0;   /* the empty password's dashes */
     return 1;
 }
 
@@ -328,7 +263,10 @@ void game_text_done(const char *text)
     }
     G8(G32(g_line + 0x28)) = 0;
     G32(g_line + g_kind->cursor) = 0;
-    for (; *text; text++) send((unsigned char)*text);
+    for (; *text; text++) {
+        int c = (unsigned char)*text;                        /* the passwords are capitals */
+        send(g_kind == &k_lines[2] && c >= 'a' && c <= 'z' ? c - 32 : c);
+    }
     send(-0x1D);
 }
 

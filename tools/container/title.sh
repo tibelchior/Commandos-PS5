@@ -31,12 +31,9 @@ for name in fnmatch isatty mkstemp readlink link symlink pathconf setsid setpgid
 done
 printf '};\n' >> "$W/compat-local.map"
 
-# The game's functions that ps5_game.c stands in front of (its HOOK_* addresses: what each game's vtables point
+# The game's functions that ps5_game.c stands in front of (its HOOK_* addresses: what the game's vtables point
 # to), in the order engine window, saved-game line, player line, game engine, settings writer.
-case $GAME in
-    bel)   HOOKS="0040D1E3 00409EAD 00402289 0040ABC8 00404999" ;;
-    btcod) HOOKS="005F4B30 0054F690 005509C0 005248B0 0055CB40" ;;
-esac
+HOOKS="0040D1E3 00409EAD 00402289 0040ABC8 00404999"
 wraps=(); for h in $HOOKS; do wraps+=("--wrap=sub_$h"); done
 
 log "link"
@@ -76,25 +73,13 @@ app=$W/$TITLE_ID
 rm -rf "$app"; mkdir -p "$app/sce_sys" "$app/sce_module"
 "$tool" self --sign --in "$W/eboot.elf" --out "$app/eboot.bin" --magic 0x1D3D154F > "$LOGS/tool-sign.log" 2>&1
 "$tool" self --inspect --file "$app/eboot.bin" > /dev/null
-cp "/work/ps5/title/param$SUFFIX.json" "$app/sce_sys/param.json"
-# Behind Enemy Lines' artwork is art/; Beyond the Call of Duty's is art/btcod/, where each picture is optional and
-# the icon falls back to art/icon.png (the badge says only "Commandos"; the wallpaper names the first game).
-ART=/work/art icon= wallpaper=
-if [ $GAME = btcod ]; then
-    ART=/work/art/btcod
-    [ -f /work/art/icon.png ] && icon=/work/art/icon.png
-    [ -f $ART/icon.png ] && icon=$ART/icon.png
-    [ -f $ART/wallpaper.png ] && wallpaper=$ART/wallpaper.png
-elif [ -f $ART/icon.png ] && [ -f $ART/wallpaper.png ]; then
-    icon=$ART/icon.png wallpaper=$ART/wallpaper.png
-fi
-if [ -z "$icon" ] || [ -z "$wallpaper" ]; then
-    log "placeholder artwork where ${ART#/work/}/icon.png or wallpaper.png is missing"
-    cp "$VK/sce_sys/icon0.png" "$VK/sce_sys/pic0.dds" "$VK/sce_sys/pic1.dds" "$app/sce_sys/"
-fi
-if [ -n "$icon" ]; then
-    (cd "$VK" && bash tools/prepare-assets.sh --icon "$icon" ${wallpaper:+--background "$wallpaper"} \
+cp /work/ps5/title/param.json "$app/sce_sys/param.json"
+if [ -f /work/art/icon.png ] && [ -f /work/art/wallpaper.png ]; then
+    (cd "$VK" && bash tools/prepare-assets.sh --icon /work/art/icon.png --background /work/art/wallpaper.png \
         --output-directory "$app/sce_sys") > "$LOGS/art.log" 2>&1 || { tail -20 "$LOGS/art.log"; exit 1; }
+else
+    log "placeholder artwork: art/icon.png and art/wallpaper.png not found"
+    cp "$VK/sce_sys/icon0.png" "$VK/sce_sys/pic0.dds" "$VK/sce_sys/pic1.dds" "$app/sce_sys/"
 fi
 rm -f "$app/sce_sys/background-source.png" "$app/sce_sys/launch-background-source.png"
 (cd "$VK/runtime" && sha256sum --check --strict --quiet libc.prx.sha256)

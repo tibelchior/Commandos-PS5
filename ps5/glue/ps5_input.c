@@ -135,20 +135,8 @@ static char next_in_bag(void)
 
 /* The hot keys differ between the games: Beyond the Call of Duty's pistol is Q (G is the Dutch contact's own
  * second one), and its men carry other things. */
-#ifndef GAME_BTCOD
 #define PISTOL_KEY   SDL_SCANCODE_G
 #define SPECIALITIES "RUJQBEDMLK"
-#else
-#define PISTOL_KEY   pistol()
-#define SPECIALITIES "UBEDGFITWNAJK"
-static SDL_Scancode pistol(void)
-{
-    char keys[40];
-    int n = game_bag(keys, 40), q = 0, g = 0;
-    for (int i = 0; i < n; i++) q |= keys[i] == 'Q', g |= keys[i] == 'G';
-    return g && !q ? SDL_SCANCODE_G : SDL_SCANCODE_Q;
-}
-#endif
 
 /* D-pad left: what only this man has. */
 static char speciality(void)
@@ -377,11 +365,7 @@ static void usb_mouse_and_keyboard(void)
  * speed times the same number (BEL 0x5FBCDD, and the matching function in BCD). The community's "30 fps fix" shortens it. What counts frames instead of
  * seconds (animations, among others) then runs faster: that is the speed the player is choosing. L1+R2 goes round
  * 20 (the game's own, and the default), 25 (the 1998 CD's) and 30; the choice is kept in data/fps. */
-#ifndef GAME_BTCOD
 #define FRAME_SECONDS_AT 0x6E1A40ull
-#else
-#define FRAME_SECONDS_AT 0x685368ull
-#endif
 #define FRAME_SECONDS (*(volatile double *)(uintptr_t)(RECOMP_MEM_BASE + FRAME_SECONDS_AT))
 static int g_fps;
 

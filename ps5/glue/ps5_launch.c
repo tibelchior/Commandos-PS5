@@ -19,15 +19,9 @@ void __real_exit(int code);
 void __real__exit(int code);
 int sceSystemServiceLoadExec(const char *path, char *const argv[]);
 
-#ifndef GAME_BTCOD
 #define GAME_TITLE "Commandos: Behind Enemy Lines"
 #define GAME_EXE   "Comandos.exe"
 #define FALLBACK   "/data/commandos"
-#else
-#define GAME_TITLE "Commandos: Beyond the Call of Duty"
-#define GAME_EXE   "coman_mp.exe"
-#define FALLBACK   "/data/commandos_bcd"
-#endif
 
 static char g_data[256] = "/app0/data";
 static char g_cwd[1024] = "/app0";
